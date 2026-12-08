@@ -1,0 +1,9 @@
+{
+  "name": "run-roizor-studio-driver",
+  "private": true,
+  "type": "module",
+  "description": "Playwright for the run-roizor-studio driver; kept out of the app's own dependencies.",
+  "dependencies": {
+    "playwright": "^1"
+  }
+}

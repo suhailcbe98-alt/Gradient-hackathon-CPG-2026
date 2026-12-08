@@ -1,0 +1,34 @@
+# Your use case: a chain of blocks. Copy the shape of examples/sample_reviews/usecase.yaml.
+name: my_use_case
+statement: 0                     # your problem statement number
+description: One sentence on the question your use case answers.
+
+# Paths are relative to the repo root. --data-dir on the command line overrides data_dir.
+blocks_dir: blocks
+data_dir: data/out
+graph: null                      # e.g. "{data_dir}/graph.json" or graph/graph.json
+outbox: outbox
+
+steps: []
+
+# What goes into results.json (make eval): record type -> a list output of a step.
+# Record types and id fields are the ones in your statement's answer key.
+results: {}
+#  cases: $decide.cases          # each item: id fields + predicted fields + evidence
+# Each step is a block or an approval:
+#
+#  - id: orders                  # a name for this step's output
+#    block: read_orders          # the folder name under blocks/
+#    settings: {limit: 1000}     # optional; overrides the manifest defaults
+#
+#  - id: late
+#    block: find_late_orders
+#    inputs: {orders: $orders.orders}   # $<step id>.<output field>
+#
+#  - id: ok_to_send
+#    type: approval              # pauses and asks (or --approve auto)
+#    message: Send the escalation emails?
+#
+#  - id: send
+#    block: draft_escalations
+#    inputs: {late: $late.orders}
