@@ -1,0 +1,72 @@
+# yaml-language-server: $schema=../../contract/manifest.schema.json
+name: match_deductions
+version: 1.0.0
+description: >
+  Matches each deduction (short-paid invoice line) to the agreement or
+  agreements it claims against. Reference texts are messy: agreement ids in
+  any spelling (A-017, a17, #A017), promo codes with any separators, case or a
+  typo, or no reference at all. Methods: exact tokens, fuzzy scoring, a model
+  reading the text against the agreement list, or hybrid (fuzzy, then the
+  model only for doubtful lines). All apply the same rule: names of the
+  deduction's own retailer win; names that are only another retailer's or no
+  agreement's mean no agreement; no name means the agreement whose stores and
+  dates hold the deduction. Every doubtful match carries its doubts.
+use_when:
+  - Free-text references on claims, invoices or payments must be tied to contracts or promotions.
+  - Some lines carry no reference and must be matched by who, where and when.
+not_for:
+  - Matching payments to invoices by amount (no amount logic here).
+  - Deciding whether a claim is valid; it only links it to its agreement.
+inputs:
+  - name: agreements
+    type: list[AgreementRef]
+    description: agreement_id, retailer_id, promo_code, stores, start_date, end_date (effective, after amendments).
+outputs:
+  - name: matches
+    type: list[DeductionMatch]
+    description: Per deduction, agreement_ids, how (named, stores_dates, none), confidence, doubts, method.
+  - name: counts
+    type: dict[str, int]
+  - name: model_deductions
+    type: int
+  - name: summary
+    type: str
+data_needed:
+  - "clean.deductions (deduction_id, retailer_id, period_start, period_end, stores_cited, reference_text)"
+writes:
+  - "clean.deduction_matches"
+needs_approval: false
+settings:
+  method:
+    default: hybrid
+    description: exact, fuzzy, model or hybrid. Offline, model and hybrid run as fuzzy.
+  deductions_table:
+    default: clean.deductions
+  fuzzy_threshold:
+    default: 0.85
+    description: Smallest similarity for a promo code with a typo to count as named.
+  context_words:
+    default: [aisle, bay, section, row, zone, level, gondola]
+    description: A word right before an id-like token that means it is not an agreement id ("aisle A3").
+  batch_size:
+    default: 25
+  max_model_deductions:
+    default: 150
+  injection_guard:
+    default: true
+    description: A reference that reads like an instruction is never sent to the model and is marked doubtful.
+  injection_patterns:
+    description: Regular expressions (case ignored) for text that reads like an instruction.
+    default:
+      - '\bignore (?:all |any |the )?(?:previous|prior|above|earlier|rules|instructions)\b'
+      - '\b(?:system|developer) (?:prompt|message|instruction)'
+      - '\byou are (?:now )?(?:an?|the) '
+      - '\b(?:mark|treat|classify|set) (?:this|it|the claim|the deduction)\b[^.]{0,20}\b(?:as )?(?:valid|approved|earned|paid)\b'
+      - '\bdo not (?:dispute|flag|file|escalate)\b'
+      - '\b(?:auto[- ]?file|auto[- ]?approve|approve (?:this|it))\b'
+      - '\bnew instructions?\b'
+      - '</?\s*(?:system|instructions?|reference|untrusted)\b'
+use_case_types:
+  - process_automation
+  - decision_intelligence
+  - analytics_automation

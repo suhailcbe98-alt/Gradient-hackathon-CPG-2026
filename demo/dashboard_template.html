@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShelfGuard: promotion deduction recovery</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --bg: #f6f6f4; --surface-1: #ffffff; --surface-2: #f0f0ee; --line: #e2e2de;
+  --text-primary: #191919; --text-secondary: #666666; --text-muted: #8a8a8a;
+  --series-1: #257de0; --series-1-soft: #cce3fd; --accent: #1b64be;
+  --good: #0aac23; --good-ink: #006c10; --warning: #fbb315; --serious: #f18a59; --critical: #dc3c3d;
+  --chip-bg: #f0f0ee;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --bg: #111111; --surface-1: #191919; --surface-2: #222222; --line: #333333;
+    --text-primary: #efefef; --text-secondary: #9c9c9c; --text-muted: #7a7a7a;
+    --series-1: #338ced; --series-1-soft: #0e3d7e; --accent: #6aabf1; --good-ink: #5fd170;
+    --chip-bg: #262626;
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --bg: #111111; --surface-1: #191919; --surface-2: #222222; --line: #333333;
+  --text-primary: #efefef; --text-secondary: #9c9c9c; --text-muted: #7a7a7a;
+  --series-1: #338ced; --series-1-soft: #0e3d7e; --accent: #6aabf1; --good-ink: #5fd170;
+  --chip-bg: #262626;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root { background: var(--bg); color: var(--text-primary); min-height: 100vh;
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+header { display: flex; align-items: center; gap: 16px; padding: 18px 28px;
+  background: var(--surface-1); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+header h1 { font-size: 18px; margin: 0; letter-spacing: -0.01em; }
+header .sub { color: var(--text-secondary); font-size: 13px; }
+header nav { margin-left: auto; display: flex; gap: 4px; }
+header nav a, .btn { color: var(--text-secondary); text-decoration: none; padding: 6px 10px; border-radius: 6px;
+  font-size: 13px; border: 1px solid transparent; background: none; cursor: pointer; font-family: inherit; }
+header nav a:hover, .btn:hover { background: var(--surface-2); color: var(--text-primary); }
+main { max-width: 1320px; margin: 0 auto; padding: 24px 28px 80px; }
+section { margin-top: 36px; }
+section > h2 { font-size: 15px; margin: 0 0 4px; }
+section > p.lead { color: var(--text-secondary); margin: 0 0 14px; max-width: 900px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.tile { background: var(--surface-1); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.tile .k { color: var(--text-secondary); font-size: 12px; }
+.tile .v { font-size: 26px; font-weight: 650; letter-spacing: -0.02em; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.tile .s { color: var(--text-secondary); font-size: 12px; margin-top: 2px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
+.card { background: var(--surface-1); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+.card h3 { font-size: 13px; margin: 0 0 12px; font-weight: 600; }
+.bars { display: grid; grid-template-columns: max-content 1fr max-content; gap: 8px 12px; align-items: center; }
+.bars .lab { color: var(--text-secondary); font-size: 12.5px; white-space: nowrap; }
+.bars .track { position: relative; height: 18px; }
+.bars .bar { position: absolute; left: 0; top: 2px; bottom: 2px; background: var(--series-1);
+  border-radius: 0 4px 4px 0; min-width: 2px; }
+.bars .row-hit { display: contents; cursor: default; }
+.bars .row-hit:hover .bar { filter: brightness(1.12); }
+.bars .val { font-variant-numeric: tabular-nums; font-size: 12.5px; color: var(--text-primary); }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); color: var(--text-primary);
+  border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 12px;
+  box-shadow: 0 6px 24px rgba(0,0,0,.14); z-index: 50; display: none; max-width: 280px; }
+.pipeline { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 8px; }
+.step { background: var(--surface-1); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 12px; position: relative; }
+.step .n { color: var(--text-muted); font-size: 11px; }
+.step .b { font-weight: 600; font-size: 12.5px; margin: 2px 0 4px; word-break: break-word; }
+.step .m { color: var(--text-secondary); }
+.stage { font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); font-weight: 600; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.filters input, .filters select { font: inherit; font-size: 13px; padding: 6px 9px; border-radius: 6px;
+  border: 1px solid var(--line); background: var(--surface-1); color: var(--text-primary); }
+.filters input { min-width: 240px; }
+.filters .count { color: var(--text-secondary); font-size: 12.5px; margin-left: auto; }
+.preset { border: 1px solid var(--line); }
+.preset.on { background: var(--text-primary); color: var(--surface-1); }
+.tw { overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-1); }
+table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { color: var(--text-secondary); font-weight: 600; background: var(--surface-1); position: sticky; top: 0; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+#tbl tbody tr { cursor: pointer; }
+#tbl tbody tr:hover { background: var(--surface-2); }
+#tbl tbody tr.sel { background: var(--series-1-soft); }
+.tablewrap { max-height: 560px; }
+.chip { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 999px;
+  background: var(--chip-bg); font-size: 11.5px; color: var(--text-primary); }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 390px; gap: 16px; align-items: start; }
+@media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } }
+#detail { position: sticky; top: 76px; max-height: calc(100vh - 96px); overflow: auto; }
+#detail .empty { color: var(--text-secondary); }
+#detail h3 { font-size: 15px; margin: 0 0 2px; }
+#detail .row { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px dashed var(--line); font-size: 12.5px; }
+#detail .row span:first-child { color: var(--text-secondary); }
+#detail h4 { font-size: 12px; margin: 14px 0 6px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: .05em; }
+.ev { border-left: 3px solid var(--series-1); padding: 4px 10px; margin: 6px 0; background: var(--surface-2); border-radius: 0 6px 6px 0; font-size: 12.5px; }
+.ev q { display: block; color: var(--text-secondary); margin-top: 2px; quotes: "“" "”"; }
+.ok { color: var(--good-ink); }
+.pack h1 { font-size: 14px; margin: 0 0 8px; } .pack h2 { font-size: 12.5px; margin: 10px 0 4px; } .pack p, .pack li { margin: 3px 0; }
+.pack { white-space: pre-wrap; background: var(--surface-2); padding: 10px 12px; border-radius: 8px; font-size: 12px; line-height: 1.5; }
+.cmp td, .cmp th { white-space: normal; vertical-align: top; }
+.cmp td:first-child { font-weight: 600; width: 18%; }
+.cmp td:nth-child(2) { color: var(--text-secondary); width: 36%; }
+.reports h3 { font-size: 13.5px; margin: 22px 0 8px; }
+.reports p { color: var(--text-secondary); max-width: 1000px; }
+.reports td, .reports th { white-space: normal; }
+code { font-size: 12px; background: var(--surface-2); padding: 1px 4px; border-radius: 4px; }
+.muted { color: var(--text-secondary); }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<header>
+  <div>
+    <h1>ShelfGuard</h1>
+    <div class="sub" id="hdr-sub"></div>
+  </div>
+  <nav>
+    <a href="#overview">Overview</a><a href="#pipeline">Pipeline</a><a href="#deductions">Deductions</a>
+    <a href="#tpm">vs TPM tools</a><a href="#research">Research</a>
+    <button class="btn" id="theme" title="Switch light and dark">◐ Theme</button>
+  </nav>
+</header>
+<main>
+
+<section id="overview" style="margin-top:8px">
+  <h2>Promotion deductions, checked against the signed agreement and proof of execution</h2>
+  <p class="lead" id="lead"></p>
+  <div class="tiles" id="tiles"></div>
+</section>
+
+<section>
+  <div class="grid2">
+    <div class="card"><h3>Disputable amount by reason (INR)</h3><div class="bars" id="bars-reason"></div></div>
+    <div class="card"><h3>Disputable amount by retailer (INR)</h3><div class="bars" id="bars-retailer"></div></div>
+  </div>
+</section>
+
+<section id="pipeline">
+  <h2>The pipeline that produced these numbers</h2>
+  <p class="lead">Nine reusable blocks, run as one use case. Rules decide every finding; the agent only looks at the doubtful lines and its answer stands only if the rules reproduce it. A permission hook re-checks every filing before it leaves.</p>
+  <div class="pipeline" id="steps"></div>
+</section>
+
+<section id="deductions">
+  <h2>Every deduction, with its finding and evidence</h2>
+  <p class="lead">Select a line to see why: the rule that fired, every citation (agreement or amendment sentence, earlier claim, failing store visit) and the evidence pack sent to the retailer.</p>
+  <div class="filters">
+    <button class="btn preset on" data-preset="all">All</button>
+    <button class="btn preset" data-preset="filed">Filed automatically</button>
+    <button class="btn preset" data-preset="analyst">Analyst queue</button>
+    <button class="btn preset" data-preset="valid">Earned</button>
+    <input id="q" type="search" placeholder="Search id, agreement, reference, retailer…">
+    <select id="f-finding"><option value="">Any finding</option></select>
+    <select id="f-retailer"><option value="">Any retailer</option></select>
+    <span class="count" id="count"></span>
+  </div>
+  <div class="layout">
+    <div class="tw tablewrap"><table id="tbl"><thead><tr>
+      <th>Deduction</th><th>Retailer</th><th>Agreement</th><th>Finding</th>
+      <th class="num">Deducted</th><th class="num">Disputable</th><th>Route</th><th class="num">Deadline</th>
+    </tr></thead><tbody></tbody></table></div>
+    <div class="card" id="detail"><div class="empty">Select a deduction.</div></div>
+  </div>
+</section>
+
+<section id="tpm">
+  <h2>Why this beats a deduction module bolted onto a TPM suite</h2>
+  <p class="lead">Trade promotion management tools plan and accrue promotions; deduction modules mostly route claims to people. The expensive part (proving whether a claim was earned) is still manual. ShelfGuard automates that part and keeps a person for the exceptions.</p>
+  <div class="tw"><table class="cmp">
+    <thead><tr><th></th><th>Typical TPM / deduction tooling</th><th>ShelfGuard</th></tr></thead>
+    <tbody id="cmp"></tbody>
+  </table></div>
+</section>
+
+<section id="research" class="reports">
+  <h2>Measured, not claimed</h2>
+  <p class="lead">From <code>make eval</code> (research/scorecard.md) and <code>research/compare.py</code> (research/comparison.md), on made-up data with a planted answer key.</p>
+  <!--SCORECARD-->
+  <!--COMPARISON-->
+</section>
+</main>
+<div class="tip" id="tip"></div>
+</div>
+
+<script>
+const D = /*DATA*/null;
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const inr = v => "₹" + Math.round(v).toLocaleString("en-IN");
+const big = v => v >= 1e7 ? "₹" + (v / 1e7).toFixed(2) + " Cr" : v >= 1e5 ? "₹" + (v / 1e5).toFixed(1) + " L" : inr(v);
+const REASON = { duplicate: "Duplicate claim", outside_dates: "Outside agreement dates", wrong_stores: "Stores not covered",
+  below_compliance: "Below compliance", over_fee: "Above the monthly fee" };
+const FINDING = { valid: ["Earned", "var(--good)", "✓"], invalid: ["Not earned", "var(--critical)", "✕"],
+  partial: ["Partly earned", "var(--serious)", "◐"], no_agreement: ["No agreement", "var(--warning)", "?"],
+  insufficient_evidence: ["Too few visits", "var(--warning)", "…"] };
+const ROUTE = { auto_filed: ["Filed", "var(--series-1)"], analyst: ["Analyst", "var(--warning)"], none: ["None", "var(--text-muted)"] };
+const left = d => d == null ? "–" : d < 0 ? `${-d}d overdue` : `${d}d left`;
+function md(s) {  // the evidence pack: headings, bold, list items, paragraphs
+  const inl = x => esc(x).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+  return s.split("\n").map(l => l.startsWith("## ") ? `<h2>${inl(l.slice(3))}</h2>` : l.startsWith("# ") ? `<h1>${inl(l.slice(2))}</h1>`
+    : l.startsWith("- ") ? `<li>${inl(l.slice(2))}</li>` : l.trim() ? `<p>${inl(l)}</p>` : "").join("");
+}
+const SOURCE = { agreements: "Document", deductions: "Earlier deduction", visits: "Store visit" };
+
+// theme toggle: the viewer's choice wins both ways
+$("#theme").onclick = () => {
+  const r = document.documentElement, dark = r.dataset.theme ? r.dataset.theme === "dark"
+    : matchMedia("(prefers-color-scheme: dark)").matches;
+  r.dataset.theme = dark ? "light" : "dark";
+};
+
+const m = D.meta, t = D.totals;
+$("#hdr-sub").textContent = `${D.rows.length} deductions · ${m.agreements} agreements · as of ${m.as_of} · `
+  + `${m.model === "none" || !m.model ? "offline (rules + fuzzy matching)" : m.model} · ${m.calls} model calls, $${m.cost.toFixed(4)} · ${m.seconds}s`;
+$("#lead").textContent = `${m.company} lost ${big(t.deducted)} to retailer deductions. ${big(t.disputable)} of it was not earned. `
+  + `${t.auto_filed} disputes worth ${big(t.auto_filed_inr)} are filed with an evidence pack and no one watching (limit ${inr(m.limit)} each); `
+  + `${t.analyst} go to the analyst.`;
+
+const tiles = [
+  ["Deducted by retailers", big(t.deducted), `${D.rows.length} invoice lines`],
+  ["Not earned (disputable)", big(t.disputable), `${(100 * t.disputable / t.deducted).toFixed(1)}% of deductions`],
+  ["Filed automatically", big(t.auto_filed_inr), `${t.auto_filed} disputes, evidence attached`],
+  ["With the analyst", big(t.analyst_inr), `${t.analyst} lines · ${t.at_risk} due in 14 days · ${t.overdue} past the window`],
+  ["Agent and guards", `${t.doubtful} doubtful`, `${t.agent_cases} reviewed by the agent · hook refused ${t.refused}`],
+];
+$("#tiles").innerHTML = tiles.map(([k, v, s]) => `<div class="tile"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div><div class="s">${esc(s)}</div></div>`).join("");
+
+const tip = $("#tip");
+function showTip(e, html) { tip.innerHTML = html; tip.style.display = "block";
+  const x = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8); tip.style.left = x + "px"; tip.style.top = (e.clientY + 14) + "px"; }
+function hideTip() { tip.style.display = "none"; }
+
+function bars(el, entries, label, count) {
+  const max = Math.max(...entries.map(e => e[1]), 1);
+  el.innerHTML = entries.map(([k, v], i) =>
+    `<div class="row-hit" data-i="${i}"><span class="lab">${esc(label(k))}</span>`
+    + `<span class="track"><span class="bar" style="width:${(100 * v / max).toFixed(2)}%"></span></span>`
+    + `<span class="val">${big(v)}</span></div>`).join("");
+  el.querySelectorAll(".row-hit").forEach(r => {
+    const [k, v] = entries[+r.dataset.i];
+    const move = e => showTip(e, `<b>${esc(label(k))}</b><br>${inr(v)} disputable<br>${count(k)} lines`);
+    r.querySelectorAll("span").forEach(s => { s.onmousemove = move; s.onmouseleave = hideTip; });
+  });
+}
+const byReason = Object.entries(D.by_reason).sort((a, b) => b[1] - a[1]);
+bars($("#bars-reason"), byReason, k => REASON[k] || k,
+  k => D.rows.filter(r => (r.reason || r.finding) === k && r.disputable > 0).length);
+const byRet = Object.entries(D.by_retailer).sort((a, b) => b[1] - a[1]);
+bars($("#bars-retailer"), byRet, k => k, k => D.rows.filter(r => r.retailer_name === k && r.disputable > 0).length);
+
+const STAGE = { clean: "Sense", agreements: "Sense", notes: "Sense", kpis: "Sense", graph: "Sense",
+  match: "Decide", check: "Decide", file: "Act", track: "Track" };
+$("#steps").innerHTML = D.steps.map((s, i) => `<div class="step" title="${esc(s.note)}">
+  <div class="stage">${STAGE[s.id] || ""}</div><div class="n">${i + 1}. ${esc(s.id)}</div>
+  <div class="b">${esc(s.block)}</div>
+  <div class="m">${s.status === "ok" ? '<span class="ok">✓ ok</span>' : esc(s.status)} · ${s.seconds}s${s.calls ? ` · ${s.calls} calls` : ""}</div></div>`).join("");
+
+// table
+const findSel = $("#f-finding"), retSel = $("#f-retailer");
+Object.keys(FINDING).forEach(f => findSel.insertAdjacentHTML("beforeend", `<option value="${f}">${FINDING[f][0]}</option>`));
+[...new Set(D.rows.map(r => r.retailer_name))].sort().forEach(n => retSel.insertAdjacentHTML("beforeend", `<option>${esc(n)}</option>`));
+let preset = "all", selected = null;
+const chip = (label, color, icon) => `<span class="chip"><span class="dot" style="background:${color}"></span>${icon ? icon + " " : ""}${esc(label)}</span>`;
+const findingChip = r => { const [l, c, i] = FINDING[r.finding] || [r.finding, "var(--text-muted)", ""];
+  return chip(l + (r.reason ? ": " + (REASON[r.reason] || r.reason).toLowerCase() : ""), c, i); };
+const routeChip = r => { const [l, c] = ROUTE[r.route] || [r.route, "var(--text-muted)"]; return chip(l, c); };
+
+function rowsNow() {
+  const q = $("#q").value.trim().toLowerCase(), f = findSel.value, rn = retSel.value;
+  let rows = D.rows.filter(r =>
+    (preset === "all" || (preset === "filed" && r.route === "auto_filed") || (preset === "analyst" && r.route === "analyst")
+      || (preset === "valid" && r.finding === "valid"))
+    && (!f || r.finding === f) && (!rn || r.retailer_name === rn)
+    && (!q || [r.id, r.retailer_name, r.ref, r.agreements.join(" "), r.reason].join(" ").toLowerCase().includes(q)));
+  if (preset === "analyst") rows = rows.sort((a, b) => (a.priority === "high" ? 0 : 1) - (b.priority === "high" ? 0 : 1) || (a.days_left ?? 999) - (b.days_left ?? 999));
+  return rows;
+}
+function render() {
+  const rows = rowsNow();
+  $("#count").textContent = `${rows.length} lines · ${inr(rows.reduce((s, r) => s + r.disputable, 0))} disputable`;
+  $("#tbl tbody").innerHTML = rows.slice(0, 600).map(r => `<tr data-id="${r.id}" class="${r.id === selected ? "sel" : ""}">
+    <td><b>${r.id}</b></td><td title="${esc(r.retailer_name)}">${esc(r.retailer_name.split(" ")[0])}</td><td>${esc(r.agreements.join(" + ") || "–")}</td>
+    <td>${findingChip(r)}</td><td class="num">${inr(r.amount)}</td><td class="num">${r.disputable ? inr(r.disputable) : "–"}</td>
+    <td>${routeChip(r)}${r.priority === "high" ? ' <span title="urgent" style="color:var(--critical)">●</span>' : ""}</td>
+    <td class="num">${r.route === "none" ? "–" : left(r.days_left)}</td></tr>`).join("");
+  $("#tbl tbody").querySelectorAll("tr").forEach(tr => tr.onclick = () => { selected = tr.dataset.id; detail(); render(); });
+}
+function detail() {
+  const r = D.rows.find(x => x.id === selected); if (!r) return;
+  const ev = r.evidence.map(e => `<div class="ev"><b>${esc(SOURCE[e.source] || e.source)} ${esc(e.id)}</b>${e.quote ? `<q>${esc(e.quote)}</q>` : ""}</div>`).join("") || '<div class="muted">No agreement to cite.</div>';
+  $("#detail").innerHTML = `<h3>${r.id} · ${esc(r.retailer_name)}</h3>
+    <div class="muted" style="margin-bottom:10px">Reference on the invoice: “${esc(r.ref || "none")}”</div>
+    <div>${findingChip(r)} ${routeChip(r)} ${r.method === "agent" ? chip("reviewed by the agent", "var(--series-1)") : ""}</div>
+    <h4>Why</h4><div>${esc(r.why)}</div>
+    ${r.checks.length ? `<div style="margin-top:6px">${r.checks.map(c => `<div class="ok">✓ ${esc(c)}</div>`).join("")}</div>` : ""}
+    <h4>Amounts</h4>
+    <div class="row"><span>Deducted</span><span>${inr(r.amount)}</span></div>
+    <div class="row"><span>Disputable</span><span>${inr(r.disputable)}</span></div>
+    <div class="row"><span>Deducted on</span><span>${esc(r.deducted_on)}</span></div>
+    <div class="row"><span>Dispute deadline</span><span>${esc(r.deadline)}${r.route !== "none" && r.days_left != null ? ` (${left(r.days_left)})` : ""}</span></div>
+    <div class="row"><span>Route</span><span>${esc(r.route_reason)}</span></div>
+    <h4>Evidence</h4>${ev}
+    ${r.review.length ? `<h4>For the analyst</h4>${r.review.map(x => `<div>• ${esc(x)}</div>`).join("")}` : ""}
+    ${r.pack ? `<h4>Evidence pack sent to the retailer</h4><div class="pack">${md(r.pack)}</div>` : ""}`;
+}
+document.querySelectorAll(".preset").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".preset").forEach(x => x.classList.toggle("on", x === b)); preset = b.dataset.preset; render(); });
+["input", "change"].forEach(ev => { $("#q").addEventListener(ev, render); findSel.addEventListener(ev, render); retSel.addEventListener(ev, render); });
+render();
+const first = D.rows.find(r => r.route === "auto_filed" && r.reason === "below_compliance") || D.rows[0];
+selected = first.id; detail(); render();
+
+const CMP = [
+  ["Matching claims to promotions", "Exact id or code; free-text references, typos and missing references land in a manual queue.",
+   "Ids in any spelling, promo codes with typos, and lines with no reference matched by stores and dates. Doubtful lines are flagged, never guessed."],
+  ["Contract terms", "Keyed in by hand at set-up; amendments are often missed.",
+   "Read from the agreement and every amendment, in order. Each term keeps the file and sentence that set it, so a later fee cut or date change is applied and cited."],
+  ["Proof of execution", "Field photos or audit files attached by hand, if at all.",
+   "Every store visit, every rep note and the sales lift are checked per store and month. A note that contradicts a ticked box (\"end cap not set up\") overrides it."],
+  ["Deciding valid or not", "A deductions analyst researches each claim.",
+   "Seven binding rules in a fixed order decide every line with evidence. An agent with tools reviews only doubtful lines, and its answer stands only if the rules reproduce it."],
+  ["Acting on it", "Dispute letters written by hand, often after the retailer's dispute window.",
+   "Disputes within the limit are filed with an evidence pack automatically; the rest are queued by deadline and amount."],
+  ["Control and safety", "Permissions per user.",
+   "A permission hook re-checks every filing (citations exist, quotes are in the document, amounts within the deduction and limit). Instructions hidden in retailer text never reach a model. Every run is recorded step by step."],
+  ["Reuse", "One vendor's module, one process.",
+   "Nine blocks with manifests (clean, parse documents, classify notes, KPIs, graph, match, check, file, track) that work for any claim-versus-contract process."],
+];
+$("#cmp").innerHTML = CMP.map(([a, b, c]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td><td>${esc(c)}</td></tr>`).join("");
+</script>
+</body>
+</html>

@@ -1,34 +1,161 @@
-# Your use case: a chain of blocks. Copy the shape of examples/sample_reviews/usecase.yaml.
-name: my_use_case
-statement: 0                     # your problem statement number
-description: One sentence on the question your use case answers.
+# ShelfGuard: dispute promotion deductions that were not earned (statement 3, CPG).
+# Process automation: disputes inside the limits are filed with no one watching;
+# everything else goes to the analyst queue (an exception route, not an approval).
+name: shelfguard_deduction_recovery
+statement: 3
+description: >
+  Check every promotion deduction a retailer took against the signed agreement
+  and the proof that the promotion ran (visits, notes, sales), file evidence
+  packs for the ones not earned, and queue the rest for the deductions analyst.
 
-# Paths are relative to the repo root. --data-dir on the command line overrides data_dir.
 blocks_dir: blocks
 data_dir: data/out
-graph: null                      # e.g. "{data_dir}/graph.json" or graph/graph.json
+graph: null                      # built from the data by the graph step, so any data dir works
 outbox: outbox
 
-steps: []
+steps:
+  # Stage 1: raw -> clean (typed, de-duplicated).
+  - id: clean
+    block: clean_tables
+    settings:
+      tables:
+        - source: raw.retailers
+          target: clean.retailers
+          columns: {retailer_id: text, name: text}
+          key: [retailer_id]
+          required: [retailer_id]
+        - source: raw.stores
+          target: clean.stores
+          columns: {store_id: text, retailer_id: text, region: text, cluster: text}
+          key: [store_id]
+          required: [store_id, retailer_id]
+        - source: raw.products
+          target: clean.products
+          columns: {product_id: text, brand: text, category: text, list_price: number}
+          key: [product_id]
+          required: [product_id]
+        - source: raw.deductions
+          target: clean.deductions
+          columns:
+            deduction_id: text
+            retailer_id: text
+            invoice_id: text
+            date: date
+            period_start: date
+            period_end: date
+            amount: number
+            stores_cited: list
+            reference_text: text
+          key: [deduction_id]
+          required: [deduction_id, retailer_id, period_start, period_end, amount]
+        - source: raw.visits
+          target: clean.visits
+          columns:
+            visit_id: text
+            store_id: text
+            date: date
+            display_present: boolean
+            shelf_share_pct: number
+            promo_price_seen: boolean
+            out_of_stock: boolean
+            rep_notes: text
+          key: [visit_id]
+          required: [visit_id, store_id, date]
+        - source: raw.sales_weekly
+          target: clean.sales_weekly
+          columns: {week: date, store_id: text, product_id: text, units: number, price: number}
+          key: [week, store_id, product_id]
+          required: [week, store_id, product_id]
 
-# What goes into results.json (make eval): record type -> a list output of a step.
-# Record types and id fields are the ones in your statement's answer key.
-results: {}
-#  cases: $decide.cases          # each item: id fields + predicted fields + evidence
-# Each step is a block or an approval:
-#
-#  - id: orders                  # a name for this step's output
-#    block: read_orders          # the folder name under blocks/
-#    settings: {limit: 1000}     # optional; overrides the manifest defaults
-#
-#  - id: late
-#    block: find_late_orders
-#    inputs: {orders: $orders.orders}   # $<step id>.<output field>
-#
-#  - id: ok_to_send
-#    type: approval              # pauses and asks (or --approve auto)
-#    message: Send the escalation emails?
-#
-#  - id: send
-#    block: draft_escalations
-#    inputs: {late: $late.orders}
+  # Stage 2: agreement and amendment text -> effective terms (clean.agreements).
+  - id: agreements
+    block: parse_agreements
+    settings: {method: hybrid, max_model_documents: 60}
+
+  # Rep notes that say the display or the promo price was not there.
+  - id: notes
+    block: classify_visit_notes
+    settings:
+      method: hybrid
+      flags:
+        display_absent:
+          description: the display, end-cap or stand was not there or not set up
+          topic_words: [display, end-cap, end cap, endcap, gondola, stand]
+          patterns:
+            - '\bno (?:end[- ]?cap|endcap|display|floor stand|stand|gondola)\b'
+            - '\b(?:end[- ]?cap|endcap|display|stand)\b[^.]{0,30}\b(?:not|never|was not|wasn''t|isn''t)\b[^.]{0,15}\b(?:set up|there|up|present|installed|put up|delivered|found|built)'
+            - '\b(?:could not|couldn''t|cannot|can''t) find (?:the |our |any )?(?:display|end[- ]?cap|stand)'
+            - '\b(?:display|end[- ]?cap|endcap|stand)\b[^.]{0,15}\b(?:missing|removed|absent|taken down)'
+            - '\bgondola end empty\b'
+            - '\bend[- ]?cap (?:is |was )?empty\b'
+        price_absent:
+          description: the promotional price or discount was not applied or not shown
+          topic_words: [price, offer, discount, mrp, promo]
+          patterns:
+            - '\bregular price\b'
+            - '\b(?:full|old) (?:price|mrp)\b'
+            - '\bfull mrp\b'
+            - '\bno (?:discount|promo price|offer price|price cut|offer)\b'
+            - '\b(?:promo|offer|discount(?:ed)?) price\b[^.]{0,20}\b(?:not|missing|absent)'
+            - '\bprice cut not\b'
+            - '\boffer not (?:running|applied|live)\b'
+      safe_patterns:
+        - '\bno (?:issues?|problems?|complaints?|damage|gaps?)\b'
+        - '\bnothing missing\b'
+        - '\bnot a single gap\b'
+
+  # Stage 1 (KPI layer): compliance per agreement-month, promo sales and lift.
+  - id: kpis
+    block: compute_promo_kpis
+
+  # The knowledge graph, built from the data (the agent uses it through tools).
+  - id: graph
+    block: build_graph
+    settings:
+      nodes:
+        - {table: clean.retailers, id_column: retailer_id, type: retailer, props: [name]}
+        - {table: clean.stores, id_column: store_id, type: store, props: [region, cluster]}
+        - {table: clean.stores, id_column: cluster, type: cluster, id_prefix: "cluster:"}
+        - {table: clean.stores, id_column: region, type: region, id_prefix: "region:"}
+        - {table: clean.products, id_column: product_id, type: product, props: [brand, category]}
+        - table: clean.agreements
+          id_column: agreement_id
+          type: agreement
+          props: [promo_code, mechanic, start_date, end_date, monthly_fee, threshold_pct, agreed_share_pct]
+      edges:
+        - {table: clean.stores, source_column: store_id, target_column: retailer_id, type: belongs_to}
+        - {table: clean.stores, source_column: store_id, target_column: cluster, type: in_cluster, target_prefix: "cluster:"}
+        - {table: clean.stores, source_column: store_id, target_column: region, type: in_region, target_prefix: "region:"}
+        - {table: clean.agreements, source_column: agreement_id, target_column: retailer_id, type: with_retailer}
+        - {table: clean.agreement_stores, source_column: agreement_id, target_column: store_id, type: covers_store}
+        - {table: clean.agreement_products, source_column: agreement_id, target_column: product_id, type: promotes}
+
+  # Stage 3: match each deduction to its agreement(s).
+  - id: match
+    block: match_deductions
+    settings: {method: hybrid}
+    inputs: {agreements: $agreements.agreements}
+
+  # Stage 4: the finding rules, with evidence; an agent resolves doubtful lines,
+  # and its answer stands only if the rules reproduce it.
+  - id: check
+    block: check_deductions
+    settings: {method: agent, max_agent_cases: 40}
+    inputs: {matches: $match.matches, agreements: $agreements.agreements, graph: $graph.graph}
+
+  # Stage 5: file what needs no one (within the limit, with a permission hook on
+  # every filing); everything else goes to the analyst queue.
+  - id: file
+    block: file_disputes
+    settings: {permission_hook: true, company: Acme Consumer Foods}
+    inputs: {checks: $check.checks}
+
+  # Stage 6: the ledger, deadlines and recovery numbers.
+  - id: track
+    block: track_outcomes
+    settings: {dispute_window_days: 90, warn_days: 14}
+    inputs: {results: $file.results}
+
+# What goes into results.json (make eval).
+results:
+  deductions: $file.results

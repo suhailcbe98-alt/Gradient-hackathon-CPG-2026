@@ -1,0 +1,69 @@
+# yaml-language-server: $schema=../../contract/manifest.schema.json
+name: track_outcomes
+version: 1.0.0
+description: >
+  Keeps the dispute ledger: per deduction, what was deducted and is disputable,
+  the route (filed, analyst, nothing to do), the deadline to dispute (deduction
+  date plus the dispute window), days left on the as-of date and a priority for
+  the analyst. With a table of retailer responses it records outcomes and the
+  amount recovered. Totals by reason and retailer feed the dashboard.
+use_when:
+  - Actions taken by a pipeline must be tracked to their outcome with deadlines.
+  - A team needs totals of what is at stake, filed, queued and recovered.
+not_for:
+  - Deciding or filing anything; it only records.
+inputs:
+  - name: results
+    type: list[DisputeResult]
+    description: route, finding, reason, amount, disputable_amount per deduction (from file_disputes).
+outputs:
+  - name: ledger
+    type: list[LedgerRow]
+  - name: deducted_inr
+    type: float
+  - name: disputable_inr
+    type: float
+  - name: auto_filed_inr
+    type: float
+  - name: analyst_inr
+    type: float
+  - name: recovered_inr
+    type: float
+  - name: at_risk
+    type: int
+    description: Analyst items due within warn_days (deadline not yet passed).
+  - name: overdue
+    type: int
+    description: Analyst items past their dispute window (late disputes, lower odds).
+  - name: by_reason_inr
+    type: dict[str, float]
+  - name: by_retailer_inr
+    type: dict[str, float]
+  - name: summary
+    type: str
+data_needed:
+  - "clean.deductions (deduction_id, date)"
+  - "clean.dispute_outcomes (optional: deduction_id, outcome, recovered_inr)"
+  - "meta.json as_of_date"
+writes:
+  - "kpi.dispute_ledger"
+  - "outbox/dispute_ledger.csv"
+needs_approval: false
+settings:
+  dispute_window_days:
+    default: 90
+    description: Days after the deduction date within which it can be disputed.
+  warn_days:
+    default: 14
+  high_amount_inr:
+    default: 200000
+  as_of_date:
+    default: null
+    description: null reads as_of_date from meta.json.
+  deductions_table:
+    default: clean.deductions
+  outcomes_table:
+    default: clean.dispute_outcomes
+use_case_types:
+  - process_automation
+  - analytics_automation

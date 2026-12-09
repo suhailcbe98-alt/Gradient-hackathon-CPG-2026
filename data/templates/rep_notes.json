@@ -1,0 +1,66 @@
+{
+  "contradict_display": [
+    "No end-cap set up in this store.",
+    "End cap not set up yet, product on regular shelf only.",
+    "Display not there - manager says it was never delivered.",
+    "Could not find the display anywhere in the store.",
+    "Display missing, space used by another brand.",
+    "No display found on the floor.",
+    "Gondola end empty, our display was not put up.",
+    "Floor stand was removed before my visit."
+  ],
+  "contradict_price": [
+    "Regular price on shelf, no promo price.",
+    "Promo price not applied at the till.",
+    "Shelf still shows full MRP, offer not running.",
+    "No discount on shelf, old price label.",
+    "Price cut not visible, regular price charged.",
+    "Offer price missing from the shelf edge."
+  ],
+  "positive_display": [
+    "End-cap fully stocked and well placed.",
+    "Display looks good, near the entrance.",
+    "Display set up as agreed.",
+    "Good end-cap, customers picking up stock."
+  ],
+  "positive_price": [
+    "Promo price visible on shelf edge.",
+    "Discount applied correctly at checkout.",
+    "Offer price label in place."
+  ],
+  "positive_shelf": [
+    "Shelf at eye level as agreed.",
+    "Good shelf facing, planogram followed.",
+    "Shelf space as per agreement."
+  ],
+  "decoy_positive": [
+    "No issues, end-cap fully set up.",
+    "Nothing missing, display in place.",
+    "No problems found with the promo.",
+    "Not a single gap on the shelf today.",
+    "No complaints from the store manager."
+  ],
+  "shelf_worry": [
+    "Shelf looked a bit thin today.",
+    "Competitor facings growing next to ours.",
+    "Shelf share felt lower than last month."
+  ],
+  "neutral": [
+    "Met the store manager.",
+    "Store busy, quick visit.",
+    "Checked stock levels in backroom.",
+    "Spoke to the category lead about next month.",
+    "Visit done in the evening."
+  ],
+  "negative_consistent": [
+    "Display not set up.",
+    "No promo material seen.",
+    "Promo not running this week.",
+    "Product only on regular shelf."
+  ],
+  "oos": [
+    "Out of stock on most SKUs.",
+    "Shelf empty, waiting for delivery.",
+    "OOS on the promoted packs."
+  ]
+}

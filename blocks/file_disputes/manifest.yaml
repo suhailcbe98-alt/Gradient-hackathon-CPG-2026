@@ -1,0 +1,69 @@
+# yaml-language-server: $schema=../../contract/manifest.schema.json
+name: file_disputes
+version: 1.0.0
+description: >
+  Routes each checked deduction. Invalid or partial lines at or below the
+  auto-file limit, not marked for review, are filed with no one watching: an
+  evidence pack per line goes to the outbox. Lines over the limit, marked for
+  review, without an agreement or without enough visits go to the analyst
+  queue (an exception route, not an approval). A permission hook re-checks
+  every filing before it is written and does not trust the finding step: the
+  finding must be disputable, the amount within the deduction and the limit,
+  every cited id must exist and every quote must be in its document. The limit
+  comes from meta.json (params.auto_file_limit_inr) unless overridden.
+use_when:
+  - Actions inside a limit run unattended and everything else goes to a person, with a guard on every action.
+  - Findings with citations must become documents sent to a counterparty.
+not_for:
+  - Deciding the finding (check_deductions does that).
+  - "Sending anything: files go to the outbox, which a person or system sends."
+inputs:
+  - name: checks
+    type: list[CheckedDeduction]
+    description: finding, reason, amount, disputable_amount, evidence, needs_review (from check_deductions).
+outputs:
+  - name: results
+    type: list[DisputeResult]
+    description: per deduction agreement_ids, finding, reason, disputable_amount, route, route_reason, evidence.
+  - name: auto_filed
+    type: int
+  - name: auto_filed_inr
+    type: float
+  - name: analyst
+    type: int
+  - name: analyst_inr
+    type: float
+  - name: refused_by_hook
+    type: int
+  - name: limit_inr
+    type: float | None
+  - name: summary
+    type: str
+data_needed:
+  - "meta.json params.auto_file_limit_inr"
+  - "documents: agreements/*.md (to check citations and quotes)"
+  - "clean.deductions, clean.visits (ids that may be cited), clean.retailers (names)"
+writes:
+  - "outbox/dispute_<deduction_id>.md (one evidence pack per filed dispute)"
+  - "outbox/analyst_queue.csv"
+needs_approval: false
+settings:
+  auto_file_limit_inr:
+    default: null
+    description: null reads params.auto_file_limit_inr from meta.json.
+  permission_hook:
+    default: true
+    description: Re-check every filing before it is written; false only to measure what the hook prevents.
+  documents_folder:
+    default: agreements
+  deductions_table:
+    default: clean.deductions
+  visits_table:
+    default: clean.visits
+  retailers_table:
+    default: clean.retailers
+  company:
+    default: the supplier
+    description: Name signed on the evidence packs.
+use_case_types:
+  - process_automation

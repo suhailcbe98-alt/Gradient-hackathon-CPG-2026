@@ -1,0 +1,56 @@
+{
+  "mechanic_phrase": {
+    "display": ["end-cap display", "gondola end display", "floor stand display", "secondary display at the aisle end", "branded end-cap display"],
+    "shelf_placement": ["eye-level shelf placement", "shelf placement in the category aisle", "premium shelf space", "planogram shelf placement"],
+    "price_cut": ["temporary price reduction", "price cut promotion", "promotional price offer", "shelf price discount"]
+  },
+  "mechanic_short": {
+    "display": ["display", "end-cap display"],
+    "shelf_placement": ["shelf placement", "shelf space"],
+    "price_cut": ["promotional price", "price cut"]
+  },
+  "share_sentence": [
+    "The Brand's products must take up at least {share} of the category shelf.",
+    "The agreed shelf share is {share} of the category shelf.",
+    "Shelf share must be no lower than {share}."
+  ],
+  "distractor": [
+    "Invoices are payable within 45 days.",
+    "Late payment attracts interest at 1.5% per month.",
+    "A handling charge of Rs. 2,500 applies per paper claim.",
+    "Either party may end this agreement with 30 days' written notice.",
+    "Field representatives visit participating stores during the promotion.",
+    "Disputes are settled under the laws of India.",
+    ""
+  ],
+  "company": ["Sunvale Consumer Products Pvt Ltd", "Sunvale Consumer Products"],
+  "amend_dates_both": [
+    "The promotion period is revised to run from {start} to {end}.",
+    "The promotion now starts on {start} and ends on {end}."
+  ],
+  "amend_dates_end": [
+    "The end date is changed to {end}.",
+    "The promotion is extended to {end}.",
+    "The promotion now ends on {end}."
+  ],
+  "amend_dates_start": [
+    "The start date is changed to {start}.",
+    "The promotion now starts on {start}."
+  ],
+  "amend_stores_list": [
+    "The participating stores are revised to: {stores}.",
+    "The store list is replaced with {stores}."
+  ],
+  "amend_stores_cluster": [
+    "The promotion now covers all stores in cluster {cluster}.",
+    "The participating stores are revised to every store in the {cluster} cluster."
+  ],
+  "amend_fee": [
+    "The monthly fee is revised to {fee}.",
+    "The fee per month is changed to {fee}."
+  ],
+  "amend_threshold": [
+    "The minimum compliance threshold is revised to {threshold}.",
+    "Compliance needed is changed to {threshold} of visited stores."
+  ]
+}

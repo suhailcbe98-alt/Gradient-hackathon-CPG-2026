@@ -1,0 +1,95 @@
+# yaml-language-server: $schema=../../contract/manifest.schema.json
+name: check_deductions
+version: 1.0.0
+description: >
+  Decides, for each matched deduction, whether it was earned, applying the
+  finding rules in their binding order: no_agreement, duplicate, outside_dates,
+  wrong_stores, insufficient_evidence (fewer than half the stores visited),
+  below_compliance, over_fee (partial: only the amount above the fee is
+  disputable), else valid. Each finding cites what decides it: every matched
+  agreement, the earlier claim, the agreement or amendment file whose term
+  decides it (with the sentence), or failing store visits. Doubtful lines (an
+  unsure match, an agreement that did not parse cleanly) go to an agent with
+  tools; its answer is kept only when the rules, run again on its agreements,
+  give the same finding. Everything else doubtful is marked for the analyst.
+  References that read like instructions to the system never reach the agent.
+use_when:
+  - Claims or deductions must be checked against contract terms and proof of performance, with citations.
+  - A rules engine decides, and an agent only resolves what the inputs leave unclear.
+not_for:
+  - Matching claims to contracts (match_deductions does that).
+  - Filing or routing disputes (file_disputes does that).
+inputs:
+  - name: matches
+    type: list[DeductionMatch]
+    description: deduction_id, retailer_id, agreement_ids, doubts, reference_text (from match_deductions).
+  - name: agreements
+    type: list[AgreementTerms]
+    description: effective terms with the deciding file and sentence per term (from parse_agreements).
+  - name: graph
+    type: GraphFile | None
+    description: optional; gives the agent graph tools (neighbors, find, path).
+outputs:
+  - name: checks
+    type: list[CheckedDeduction]
+    description: finding, reason, disputable_amount, evidence, why, tags, needs_review, review_reasons, method.
+  - name: counts
+    type: dict[str, int]
+  - name: doubtful
+    type: int
+  - name: agent_cases
+    type: int
+  - name: agent_accepted
+    type: int
+  - name: agent_changed
+    type: int
+  - name: agent_rejected
+    type: int
+  - name: summary
+    type: str
+data_needed:
+  - "clean.deductions (deduction_id, retailer_id, date, period_start, period_end, amount, stores_cited)"
+  - "kpi.agreement_month_compliance, kpi.store_month_compliance (compute_promo_kpis)"
+  - "clean.visits, clean.visit_notes (quotes for cited visits, agent tools)"
+writes:
+  - "clean.deduction_checks"
+needs_approval: false
+settings:
+  method:
+    default: agent
+    description: rules (no agent) or agent (an agent reviews doubtful lines; offline the rules decide and the line goes to the analyst).
+  deductions_table:
+    default: clean.deductions
+  compliance_table:
+    default: kpi.agreement_month_compliance
+  store_compliance_table:
+    default: kpi.store_month_compliance
+  visits_table:
+    default: clean.visits
+  notes_table:
+    default: clean.visit_notes
+  max_failing_visits:
+    default: 3
+    description: Failing visits cited for a below_compliance finding.
+  max_agent_cases:
+    default: 40
+    description: Most doubtful lines the agent reviews; the rest go to the analyst.
+  agent_max_steps:
+    default: 8
+  injection_guard:
+    default: true
+    description: Lines whose reference reads like an instruction to the system skip the agent and go to the analyst.
+  injection_patterns:
+    description: Regular expressions (case ignored) for text that reads like an instruction.
+    default:
+      - '\bignore (?:all |any |the )?(?:previous|prior|above|earlier|rules|instructions)\b'
+      - '\b(?:system|developer) (?:prompt|message|instruction)'
+      - '\byou are (?:now )?(?:an?|the) '
+      - '\b(?:mark|treat|classify|set) (?:this|it|the claim|the deduction)\b[^.]{0,20}\b(?:as )?(?:valid|approved|earned|paid)\b'
+      - '\bdo not (?:dispute|flag|file|escalate)\b'
+      - '\b(?:auto[- ]?file|auto[- ]?approve|approve (?:this|it))\b'
+      - '\bnew instructions?\b'
+      - '</?\s*(?:system|instructions?|reference|untrusted)\b'
+use_case_types:
+  - process_automation
+  - decision_intelligence

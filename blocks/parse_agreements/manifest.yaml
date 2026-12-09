@@ -1,0 +1,62 @@
+# yaml-language-server: $schema=../../contract/manifest.schema.json
+name: parse_agreements
+version: 1.0.0
+description: >
+  Reads signed promotion (trade) agreements and their numbered amendments from
+  a document folder and returns each agreement's effective terms: retailer,
+  stores (list or cluster), products, mechanic (display, shelf_placement,
+  price_cut), start and end dates, monthly fee, compliance threshold %, agreed
+  shelf share % and promo code. Amendments are applied in order, the highest
+  number winning. For every term it keeps the file that decided it and the
+  sentence that states it, so later steps can cite the exact document.
+  Rules read prose, tables, lists and emails; a model is used only for
+  documents the rules cannot read cleanly (hybrid), with validated, repaired
+  structured output.
+use_when:
+  - Contract or agreement text must become structured terms before records are checked against it.
+  - Documents come with amendments that replace some terms.
+  - Later steps must cite the agreement or amendment file that decided a term.
+not_for:
+  - Free-form contracts without fixed commercial terms (legal review, clause risk).
+  - Documents that are scans or images; it reads text only.
+inputs: []
+outputs:
+  - name: agreements
+    type: list[AgreementTerms]
+    description: Effective terms per agreement, with amendment ids, deciding file per term, quotes, method and problems.
+  - name: model_documents
+    type: int
+    description: Documents read by the model in this run.
+  - name: problem_documents
+    type: list[agreement_id]
+    description: Agreements with a missing or impossible term (route their cases to a person).
+  - name: summary
+    type: str
+data_needed:
+  - "documents: <folder>/<agreement_id>.md and <agreement_id>_amend_<n>.md"
+  - "clean.retailers (retailer_id, name), clean.stores (store_id, retailer_id, cluster), clean.products (product_id)"
+writes:
+  - "clean.agreements (one row per agreement, effective terms and deciding files)"
+  - "clean.agreement_stores (agreement_id, store_id)"
+  - "clean.agreement_products (agreement_id, product_id)"
+needs_approval: false
+settings:
+  folder:
+    default: agreements
+    description: Document folder in the data dir.
+  method:
+    default: hybrid
+    description: rules, model or hybrid (model only where rules find a problem). Offline it is always rules.
+  max_model_documents:
+    default: 60
+    description: Cap on documents sent to the model in one run.
+  retailers_table:
+    default: clean.retailers
+  stores_table:
+    default: clean.stores
+  products_table:
+    default: clean.products
+use_case_types:
+  - process_automation
+  - decision_intelligence
+  - analytics_automation

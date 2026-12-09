@@ -1,0 +1,66 @@
+# yaml-language-server: $schema=../../contract/manifest.schema.json
+name: classify_visit_notes
+version: 1.0.0
+description: >
+  Flags free-text visit notes that say something was not there (for example
+  "no end-cap set up", "regular price on shelf"), so a later step can let the
+  note override a ticked checkbox. Each flag has regex patterns, topic words
+  and a description; safe patterns ("no issues") clear a note. Clear notes are
+  decided by the rules; notes with a topic word and a negation but no clear
+  pattern are uncertain and go to the model in batches (hybrid). Writes one row
+  per note with its flags, so compliance queries can join it.
+use_when:
+  - Free-text notes from field staff, inspectors or agents may contradict a structured field.
+  - Only a small share of notes is unclear and worth a model call.
+not_for:
+  - Sentiment or topic tagging of long texts.
+  - Turning a negative checkbox positive; flags only say that something was absent.
+inputs: []
+outputs:
+  - name: flagged
+    type: list[NoteFlag]
+    description: Notes with any flag set or still uncertain, with the method that decided.
+  - name: counts
+    type: dict[str, int]
+  - name: notes_read
+    type: int
+  - name: uncertain_left
+    type: int
+    description: Notes still uncertain (no model, or over the cap); the checkbox stands for them.
+  - name: model_notes
+    type: int
+  - name: summary
+    type: str
+data_needed:
+  - "<table> with an id column and a free-text column (default clean.visits visit_id, rep_notes)"
+writes:
+  - "<target> (default clean.visit_notes): id, one boolean per flag, uncertain, method"
+needs_approval: false
+settings:
+  table:
+    default: clean.visits
+  id_column:
+    default: visit_id
+  text_column:
+    default: rep_notes
+  target:
+    default: clean.visit_notes
+  flags:
+    default: {}
+    description: "Map flag name -> {patterns: [regex], topic_words: [word], description}."
+  safe_patterns:
+    default: []
+    description: Regexes for notes that say all was fine; they are never flagged or uncertain.
+  negation_words:
+    default: ["no", "not", "none", "never", "missing", "without", "n't", "removed", "empty"]
+  method:
+    default: hybrid
+    description: keyword, model or hybrid (model only for uncertain notes). Offline it is keyword.
+  max_model_notes:
+    default: 300
+  batch_size:
+    default: 25
+use_case_types:
+  - process_automation
+  - analytics_automation
+  - decision_intelligence

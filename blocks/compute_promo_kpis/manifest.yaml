@@ -1,0 +1,63 @@
+# yaml-language-server: $schema=../../contract/manifest.schema.json
+name: compute_promo_kpis
+version: 1.0.0
+description: >
+  Builds the KPI layer that proves whether a retail promotion ran. Per
+  agreement, store and month: visits, visits showing the agreed mechanic
+  (display present, shelf share at or above the agreed share, promo price
+  seen), visits out of stock, and whether the store complied (more than half
+  showing, no more than half out of stock). Per agreement and month: stores in
+  the agreement, stores visited, stores complying and compliance_rate. Note
+  flags can turn a ticked display or price checkbox false, never the reverse.
+  Also weekly sales of the promoted products in the promoted stores (promo vs
+  baseline weeks) and the monthly sales lift.
+use_when:
+  - Checking promotion compliance, proof of performance or trade spend claims against field audits.
+  - A later step needs compliance per agreement and period, with the failing stores and visits to cite.
+not_for:
+  - Deciding whether a claim is valid; it only measures. The decision is the next step's job.
+inputs: []
+outputs:
+  - name: store_months
+    type: int
+  - name: agreement_months
+    type: int
+  - name: sales_weeks
+    type: int
+  - name: lift_months
+    type: int
+  - name: used_note_flags
+    type: bool
+  - name: summary
+    type: str
+data_needed:
+  - "clean.visits (visit_id, store_id, date, display_present, shelf_share_pct, promo_price_seen, out_of_stock)"
+  - "clean.visit_notes (visit_id, display_absent, price_absent), optional"
+  - "clean.agreements (agreement_id, mechanic, agreed_share_pct, start_date, end_date), clean.agreement_stores, clean.agreement_products"
+  - "clean.sales_weekly (week, store_id, product_id, units, price), optional"
+writes:
+  - "kpi.store_month_compliance"
+  - "kpi.agreement_month_compliance"
+  - "kpi.promo_weekly_sales"
+  - "kpi.promo_month_lift"
+needs_approval: false
+settings:
+  visits_table:
+    default: clean.visits
+  notes_table:
+    default: clean.visit_notes
+  agreements_table:
+    default: clean.agreements
+  agreement_stores_table:
+    default: clean.agreement_stores
+  agreement_products_table:
+    default: clean.agreement_products
+  sales_table:
+    default: clean.sales_weekly
+  baseline_weeks:
+    default: 4
+    description: Weeks before the start that count as the sales baseline.
+use_case_types:
+  - process_automation
+  - analytics_automation
+  - decision_intelligence

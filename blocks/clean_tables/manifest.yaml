@@ -1,0 +1,42 @@
+# yaml-language-server: $schema=../../contract/manifest.schema.json
+name: clean_tables
+version: 1.0.0
+description: >
+  Turns raw tables into typed clean tables (the raw -> clean layer). For each
+  table spec it casts columns to text, integer, number, boolean (true/yes/1),
+  date or a pipe-separated list, drops rows missing a required value or
+  repeating a key, and writes clean.<name>. Runs as SQL inside the store, so it
+  is fast on large tables. Columns the raw table lacks become empty columns and
+  are reported, so data from another source still runs.
+use_when:
+  - The first step of any use case that reads CSV tables, before other blocks query them.
+  - Booleans, numbers or dates arrive as text, with blanks or in mixed spellings.
+not_for:
+  - Joining tables or computing measures; do that in a later block on clean.*.
+  - Parsing free text or documents.
+inputs: []
+outputs:
+  - name: tables
+    type: list[TableReport]
+    description: Per table, raw rows, clean rows, rows dropped (missing value, repeated key) and columns not found.
+  - name: summary
+    type: str
+data_needed:
+  - "raw.<table> for every table spec in settings"
+writes:
+  - "clean.<table> for every table spec (the run's own working tables)"
+needs_approval: false
+settings:
+  tables:
+    default: []
+    description: >
+      List of table specs: {source: raw.x, target: clean.x, columns: {name: text|integer|number|boolean|date|list},
+      key: [columns that identify a row], required: [columns that must have a value]}.
+  skip_missing_tables:
+    default: false
+    description: Skip a spec whose raw table is not loaded instead of failing.
+use_case_types:
+  - analytics_automation
+  - decision_intelligence
+  - process_automation
+  - process_optimization

@@ -1,0 +1,35 @@
+{
+  "with_name": [
+    "{name} {mech_word} fee {mon}",
+    "Promo deduction ref {name}",
+    "{name} - {mech_word} charges for {mon}",
+    "Trade spend {name} / {inv}",
+    "Deduction against {name} ({mon})",
+    "Agrmt {name} fee {mon} PO#{po}",
+    "{mech_word} support {mon} ref: {name}",
+    "short pay {inv} - {name}"
+  ],
+  "with_two_names": [
+    "{name1} + {name2} combined promo {mon}",
+    "Joint deduction {name1} & {name2} - {mon}",
+    "{mech_word} fees {mon}: {name1}, {name2}"
+  ],
+  "none": [
+    "{mech_word} fee {mon}",
+    "Promo support deduction {mon} stores {stores}",
+    "Trade promo chargeback {inv}",
+    "{mech_word} charges - {mon} - {n} stores",
+    "Merchandising fee for {mon} (see store list)",
+    "Short pay: {mech_word} {mon}",
+    "{mech_word} {mon} PO#{po}"
+  ],
+  "none_aisle_decoy": [
+    "{mech_word} fee aisle A{k} {mon}",
+    "End of aisle A{k} promo charges {mon}"
+  ],
+  "mech_word": {
+    "display": ["End cap", "Display", "Endcap", "Floor display"],
+    "shelf_placement": ["Shelf placement", "Planogram", "Shelf space"],
+    "price_cut": ["TPR", "Price promo", "Price cut"]
+  }
+}

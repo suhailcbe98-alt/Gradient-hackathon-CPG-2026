@@ -1,0 +1,47 @@
+# yaml-language-server: $schema=../../contract/manifest.schema.json
+name: build_graph
+version: 1.0.0
+description: >
+  Builds a knowledge graph (nodes and typed edges) from tables, so an agent can
+  walk the business model (for example retailer, store, cluster, region,
+  product, agreement) on any data dir, with no graph.json needed. Node rules
+  name a table, id column, node type, id prefix and prop columns; edge rules
+  name a table and the two columns they link. Edges to missing nodes are
+  skipped and counted. Returns a GraphFile for contract.graph.Graph.
+use_when:
+  - An agent needs graph tools (neighbors, find, path) over entities that live in tables.
+  - The data dir may not ship a graph file (judges' or another team's data).
+not_for:
+  - Graphs that need inference or entity resolution; it links ids exactly as the tables give them.
+inputs: []
+outputs:
+  - name: graph
+    type: GraphFile
+    description: nodes and edges, ready for contract.graph.Graph(graph).
+  - name: node_counts
+    type: dict[str, int]
+  - name: edge_counts
+    type: dict[str, int]
+  - name: skipped_edges
+    type: int
+  - name: summary
+    type: str
+data_needed:
+  - "the tables named in the node and edge rules (raw, clean or kpi)"
+writes: []
+needs_approval: false
+settings:
+  nodes:
+    default: []
+    description: "List of {table, id_column, type, id_prefix, props: [columns]}."
+  edges:
+    default: []
+    description: "List of {table, source_column, target_column, type, source_prefix, target_prefix}."
+  skip_missing_tables:
+    default: true
+    description: Leave out rules whose table is not loaded instead of failing.
+use_case_types:
+  - analytics_automation
+  - decision_intelligence
+  - process_automation
+  - process_optimization
