@@ -18,6 +18,10 @@ make sample-eval    # results.json + scorecard.md for the sample
 make check          # format, lint, types, tests: must pass before you push
 ```
 
+**ShelfGuard web app** (React + FastAPI, needs Node 20.19+): `make data`, then
+`make app`, then open http://localhost:8000. To run it with Docker, use
+`docker build -t shelfguard .`. See `demo/README.md`.
+
 Then read `examples/sample_reviews/` end to end. It is a complete project in the
 same shape as yours: data generator, graph, six blocks, use case, eval, decision note.
 

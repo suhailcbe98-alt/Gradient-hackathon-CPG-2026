@@ -147,7 +147,7 @@ steps:
   # every filing); everything else goes to the analyst queue.
   - id: file
     block: file_disputes
-    settings: {permission_hook: true, company: Acme Consumer Foods}
+    settings: {permission_hook: true, company: Sunvale Consumer Products}
     inputs: {checks: $check.checks}
 
   # Stage 6: the ledger, deadlines and recovery numbers.

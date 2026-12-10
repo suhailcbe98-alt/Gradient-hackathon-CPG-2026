@@ -72,17 +72,8 @@ def _inline(text: str) -> str:
     return "".join(f"<code>{p}</code>" if i % 2 else p for i, p in enumerate(parts))
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--data-dir", type=Path, default=ROOT / "data" / "out")
-    parser.add_argument("--out", type=Path, default=ROOT / "demo" / "out" / "shelfguard.html")
-    parser.add_argument("--company", default="Acme Consumer Foods")
-    args = parser.parse_args()
-    data_dir = args.data_dir.resolve()
-
-    run = run_usecase(USECASE, data_dir=data_dir, unattended=True, write_record=False)
-    if run.record.status != "ok":
-        raise SystemExit(f"run failed: {run.record.error}")
+def build_payload(run: Any, data_dir: Path, company: str) -> dict[str, Any]:
+    """Everything the dashboard and the app show, from one use-case run."""
     o = run.outputs
     check, filed, track = o["check"], o["file"], o["track"]
 
@@ -99,9 +90,9 @@ def main() -> None:
     for d, c in sorted(checks.items()):
         r, led = routes[d], ledger[d]
         pack = ""
-        if r.route == "auto_filed":
+        if c.disputable_amount > 0:
             pack = FileDisputes._pack(
-                CheckIn.model_validate(c.model_dump(mode="json")), names, args.company
+                CheckIn.model_validate(c.model_dump(mode="json")), names, company
             )
         rows.append(
             {
@@ -157,7 +148,7 @@ def main() -> None:
             "seconds": round(sum(s["seconds"] for s in steps), 1),
             "data_dir": data_dir.name,
             "agreements": len(o["agreements"].agreements),
-            "company": args.company,
+            "company": company,
         },
         "totals": {
             "deducted": track.deducted_inr,
@@ -178,6 +169,22 @@ def main() -> None:
         "steps": steps,
         "rows": rows,
     }
+    return payload
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data-dir", type=Path, default=ROOT / "data" / "out")
+    parser.add_argument("--out", type=Path, default=ROOT / "demo" / "out" / "shelfguard.html")
+    parser.add_argument("--company", default="Sunvale Consumer Products")
+    args = parser.parse_args()
+    data_dir = args.data_dir.resolve()
+
+    run = run_usecase(USECASE, data_dir=data_dir, unattended=True, write_record=False)
+    if run.record.status != "ok":
+        raise SystemExit(f"run failed: {run.record.error}")
+    payload = build_payload(run, data_dir, args.company)
+    rows = payload["rows"]
     page = TEMPLATE.read_text(encoding="utf-8")
     page = page.replace("/*DATA*/null", json.dumps(payload, default=str))
     page = page.replace("<!--SCORECARD-->", md_tables(ROOT / "research" / "scorecard.md"))

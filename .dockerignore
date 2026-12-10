@@ -1,0 +1,29 @@
+# Secrets never go into the image.
+.env
+*.env
+**/_key/
+
+# Local state and build output
+.git/
+.venv/
+**/__pycache__/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+runs/
+outbox/
+data/*/
+!data/templates/
+**/node_modules/
+**/dist/
+*.tsbuildinfo
+*.log
+
+# Not used by the app
+frontend/
+examples/
+tests/
+demo/out/
+.claude/
+.idea/
+.vscode/

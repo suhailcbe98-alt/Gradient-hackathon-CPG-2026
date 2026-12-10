@@ -307,7 +307,7 @@ function detail() {
     <div class="row"><span>Route</span><span>${esc(r.route_reason)}</span></div>
     <h4>Evidence</h4>${ev}
     ${r.review.length ? `<h4>For the analyst</h4>${r.review.map(x => `<div>• ${esc(x)}</div>`).join("")}` : ""}
-    ${r.pack ? `<h4>Evidence pack sent to the retailer</h4><div class="pack">${md(r.pack)}</div>` : ""}`;
+    ${r.pack ? `<h4>${r.route === "auto_filed" ? "Evidence pack sent to the retailer" : "Draft evidence pack (sent once the analyst approves)"}</h4><div class="pack">${md(r.pack)}</div>` : ""}`;
 }
 document.querySelectorAll(".preset").forEach(b => b.onclick = () => {
   document.querySelectorAll(".preset").forEach(x => x.classList.toggle("on", x === b)); preset = b.dataset.preset; render(); });
